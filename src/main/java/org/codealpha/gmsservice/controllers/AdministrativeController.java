@@ -28,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.orm.jpa.EntityManagerFactoryInfo;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import org.codealpha.gmsservice.exceptions.ResourceNotFoundException;
 import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.persistence.EntityManager;
@@ -74,6 +75,8 @@ public class AdministrativeController {
     private UserRoleService userRoleService;
     @Autowired
     public AppConfigService appConfigService;
+    @Autowired
+    private PaymentIntegrationService paymentIntegrationService;
     @Autowired
     public CommonEmailService commonEmailService;
     @Autowired
@@ -592,6 +595,29 @@ public class AdministrativeController {
             }
         }
         return configVO;
+    }
+
+    @GetMapping("/integrations/payment/{userId}/{orgId}")
+    public PaymentIntegrationSettings getPaymentIntegration(@PathVariable("orgId") Long orgId,
+                                                            @RequestHeader("X-TENANT-CODE") String tenantCode, @PathVariable("userId") Long userId) {
+        return paymentIntegrationService.getSettings(granterForTenant(tenantCode, orgId));
+    }
+
+    @PutMapping("/integrations/payment/{userId}/{orgId}")
+    public PaymentIntegrationSettings savePaymentIntegration(@RequestBody PaymentIntegrationSettings settings,
+                                                             @PathVariable("orgId") Long orgId,
+                                                             @RequestHeader("X-TENANT-CODE") String tenantCode, @PathVariable("userId") Long userId) {
+        return paymentIntegrationService.saveSettings(granterForTenant(tenantCode, orgId), settings);
+    }
+
+    /** Payment integration is a granter setting; the org in the path must be the tenant making the call. */
+    private Long granterForTenant(String tenantCode, Long orgId) {
+        Organization tenantOrg = organizationService.findOrganizationByTenantCode(tenantCode);
+        if (tenantOrg == null || !tenantOrg.getId().equals(orgId)
+                || !tenantOrg.getOrganizationType().equalsIgnoreCase("GRANTER")) {
+            throw new ResourceNotFoundException("Payment integration is not available for this organization");
+        }
+        return tenantOrg.getId();
     }
 
     @PostMapping("/settings/{userId}/{orgId}")

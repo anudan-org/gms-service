@@ -4,6 +4,8 @@ import org.codealpha.gmsservice.repositories.OrganizationRepository;
 import org.codealpha.gmsservice.repositories.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -32,6 +34,21 @@ public class SecurityConfig {
   public AuthenticationManager authenticationManager() {
     // Equivalent to auth.authenticationProvider(authProvider);
     return new ProviderManager(authProvider);
+  }
+
+  /**
+   * Server-to-server callbacks (payment webhook). No JWT or session: each call is authenticated by a
+   * WebhookAuthenticator in the controller, so the normal login (and its reCAPTCHA) is not involved.
+   */
+  @Bean
+  @Order(1)
+  public SecurityFilterChain webhookSecurityFilterChain(HttpSecurity http) throws Exception {
+    http
+        .securityMatcher("/integrations/**")
+        .csrf(csrf -> csrf.disable())
+        .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+    return http.build();
   }
 
   @Bean

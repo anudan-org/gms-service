@@ -39,7 +39,6 @@ public class DisbursementsController {
 
         public static final String CLOSED = "CLOSED";
         public static final String DISBURSEMENT = "DISBURSEMENT";
-        public static final String PLEASE_REVIEW = "Please review.";
         public static final String RELEASE_VERSION = "%RELEASE_VERSION%";
         public static final String TENANT = "%TENANT%";
         public static final String FILE_SEPARATOR = "/";
@@ -53,11 +52,13 @@ public class DisbursementsController {
         @Autowired
         private DisbursementService disbursementService;
         @Autowired
+        private DisbursementWorkflowService disbursementWorkflowService;
+        @Autowired
+        private PaymentIntegrationService paymentIntegrationService;
+        @Autowired
         private UserService userService;
         @Autowired
         DisbursementSnapshotService disbursementSnapshotService;
-        @Autowired
-        private WorkflowStatusTransitionService workflowStatusTransitionService;
         @Autowired
         AppConfigService appConfigService;
         @Autowired
@@ -370,201 +371,30 @@ public class DisbursementsController {
 
                 saveDisbursement(tenantCode, userId, mapper.map(disbursementWithNote.getDisbursement(),DisbursementDTO.class));
 
-                Disbursement disbursement = disbursementService.getDisbursementById(disbursementId);
-                Disbursement finalDisbursement = disbursement;
-                WorkflowStatus previousState = disbursement.getStatus();
+                Disbursement disbursement = disbursementWorkflowService.move(disbursementId, fromStateId, toStateId,
+                                userId, disbursementWithNote.getNote());
 
-                DisbursementAssignment currentAssignment = disbursementService.getDisbursementAssignments(disbursement)
-                                .stream()
-                                .filter(ass -> ass.getDisbursementId().longValue() == disbursementId.longValue()
-                                                && ass.getStateId().longValue() == finalDisbursement.getStatus().getId()
-                                                                .longValue())
-                                .collect(Collectors.toList()).get(0);
-                User previousOwner = userService.getUserById(currentAssignment.getOwner());
-
-                disbursement.setStatus(workflowStatusService.findById(toStateId));
-
-                disbursement.setNote((disbursementWithNote.getNote() != null
-                                && !disbursementWithNote.getNote().trim().equalsIgnoreCase(""))
-                                                ? disbursementWithNote.getNote()
-                                                : "No note added");
-                disbursement.setNoteAdded(new Date());
-                disbursement.setNoteAddedBy(userService.getUserById(userId).getId());
-
-                Date currentDateTime = DateTime.now().withSecondOfMinute(0).withMillisOfSecond(0).toDate();
-                disbursement.setUpdatedAt(currentDateTime);
-                disbursement.setUpdatedBy(userService.getUserById(userId).getEmailId());
-                disbursement.setMovedOn(currentDateTime);
-                disbursement = disbursementService.saveDisbursement(disbursement);
-
-                User user = userService.getUserById(userId);
-                WorkflowStatus toStatus = workflowStatusService.findById(toStateId);
-
-                List<User> usersToNotify = new ArrayList<>();
-
-                List<DisbursementAssignment> assigments = disbursementService.getDisbursementAssignments(disbursement);
-                assigments.forEach(ass -> {
-                        if (ass.getOwner() == null || ass.getOwner() == 0) {
-                                return;
-                        }
-                        User owner = userService.getUserById(ass.getOwner());
-                        if (owner == null) {
-                                return;
-                        }
-                        if (usersToNotify.stream().noneMatch(u -> u.getId().longValue() == owner.getId().longValue())) {
-                                usersToNotify.add(owner);
-                        }
-                });
-
-                Optional<DisbursementAssignment> disbAss = disbursementService.getDisbursementAssignments(disbursement)
-                                .stream()
-                                .filter(ass -> ass.getDisbursementId().longValue() == disbursementId.longValue()
-                                                && ass.getStateId().longValue() == toStateId.longValue())
-                                .findAny();
-                User currentOwner = new User();
-                if (disbAss.isPresent()) {
-                        currentOwner = userService.getUserById(disbAss.get().getOwner());
-                }
-
-                WorkflowStatusTransition transition = workflowStatusTransitionService
-                                .findByFromAndToStates(previousState, toStatus);
-
-                String[] emailNotificationContent = disbursementService.buildEmailNotificationContent(finalDisbursement,
-                                user,
-                                appConfigService.getAppConfigForGranterOrg(
-                                                finalDisbursement.getGrant().getGrantorOrganization().getId(),
-                                                AppConfiguration.DISBURSEMENT_STATE_CHANGED_MAIL_SUBJECT)
-                                                .getConfigValue(),
-                                appConfigService.getAppConfigForGranterOrg(
-                                                finalDisbursement.getGrant().getGrantorOrganization().getId(),
-                                                AppConfiguration.DISBURSEMENT_STATE_CHANGED_MAIL_MESSAGE)
-                                                .getConfigValue(),
-                                workflowStatusService.findById(toStateId).getName(),
-                                currentOwner == null ? "-"
-                                                : (currentOwner.getFirstName().concat(" ")
-                                                                .concat(currentOwner.getLastName())),
-                                previousState.getName(),
-                                previousOwner == null ? " -"
-                                                : previousOwner.getFirstName().concat(" ")
-                                                                .concat(previousOwner.getLastName()),
-                                transition==null?"Request Modifications":transition.getAction(), "Yes", PLEASE_REVIEW,
-                                disbursementWithNote.getNote() != null
-                                                && !disbursementWithNote.getNote().trim().equalsIgnoreCase("") ? "Yes"
-                                                                : "No",
-                                disbursementWithNote.getNote() != null
-                                                && !disbursementWithNote.getNote().trim().equalsIgnoreCase("")
-                                                                ? PLEASE_REVIEW
-                                                                : "",
-                                "", null, null, null, null);
-                String[] notificationContent = disbursementService.buildEmailNotificationContent(finalDisbursement,
-                                user,
-                                appConfigService.getAppConfigForGranterOrg(
-                                                finalDisbursement.getGrant().getGrantorOrganization().getId(),
-                                                AppConfiguration.DISBURSEMENT_STATE_CHANGED_MAIL_SUBJECT)
-                                                .getConfigValue(),
-                                appConfigService.getAppConfigForGranterOrg(
-                                                finalDisbursement.getGrant().getGrantorOrganization().getId(),
-                                                AppConfiguration.DISBURSEMENT_STATE_CHANGED_MAIL_MESSAGE)
-                                                .getConfigValue(),
-                                workflowStatusService.findById(toStateId).getName(),
-                                currentOwner == null ? "-"
-                                                : (currentOwner.getFirstName().concat(" ")
-                                                                .concat(currentOwner.getLastName())),
-                                previousState.getName(),
-                                previousOwner == null ? " -"
-                                                : previousOwner.getFirstName().concat(" ")
-                                                                .concat(previousOwner.getLastName()),
-                        transition==null?"Request Modifications":transition.getAction(), "Yes", PLEASE_REVIEW,
-                                disbursementWithNote.getNote() != null
-                                                && !disbursementWithNote.getNote().trim().equalsIgnoreCase("") ? "Yes"
-                                                                : "No",
-                                disbursementWithNote.getNote() != null
-                                                && !disbursementWithNote.getNote().trim().equalsIgnoreCase("")
-                                                                ? PLEASE_REVIEW
-                                                                : "",
-                                "", null, null, null, null);
-                final User finalCurrentOwner = currentOwner;
-                if (!toStatus.getInternalStatus().equalsIgnoreCase(CLOSED)) {
-                        usersToNotify.removeIf(u -> (finalCurrentOwner != null && u.getId().longValue() == finalCurrentOwner.getId().longValue())
-                                        || u.isDeleted());
-
-                        commonEmailService.sendMail(
-                                        new String[] { (finalCurrentOwner!=null && !finalCurrentOwner.isDeleted()) ? finalCurrentOwner.getEmailId()
-                                                        : null },
-                                        usersToNotify.stream().map(User::getEmailId)
-                                                        .collect(Collectors.toList())
-                                                        .toArray(new String[usersToNotify.size()]),
-                                        emailNotificationContent[0], emailNotificationContent[1],
-                                        new String[] { appConfigService
-                                                        .getAppConfigForGranterOrg(finalDisbursement.getGrant()
-                                                                        .getGrantorOrganization().getId(),
-                                                                        AppConfiguration.PLATFORM_EMAIL_FOOTER)
-                                                        .getConfigValue().replace(RELEASE_VERSION, releaseService
-                                                                        .getCurrentRelease().getVersion()).replace(TENANT,finalDisbursement.getGrant()
-                                                .getGrantorOrganization().getName()) });
-                        usersToNotify.stream().forEach(u -> notificationsService.saveNotification(notificationContent,
-                                        u.getId(), finalDisbursement.getId(), DISBURSEMENT));
-                        notificationsService.saveNotification(notificationContent, (finalCurrentOwner!=null)?finalCurrentOwner.getId():0l,
-                                        finalDisbursement.getId(), DISBURSEMENT);
-
-                } else {
-                        WorkflowStatus activeStatus = workflowStatusService.findById(fromStateId);
-                        Optional<DisbursementAssignment> first = disbursementService
-                                .getDisbursementAssignments(disbursement).stream()
-                                .filter(ass -> ass.getStateId().longValue() == activeStatus.getId().longValue())
-                                .findFirst();
-                        User activeStatusOwner = userService.getUserById(first.isPresent()?first.get().getOwner():null);
-                        usersToNotify.removeIf(u -> (activeStatusOwner != null && u.getId().longValue() == activeStatusOwner.getId().longValue())
-                                        || u.isDeleted());
-
-                        commonEmailService.sendMail(
-                                        new String[] { (activeStatusOwner != null && !activeStatusOwner.isDeleted()) ? activeStatusOwner.getEmailId()
-                                                        : null },
-                                        usersToNotify.stream().map(User::getEmailId).collect(Collectors.toList())
-                                                        .toArray(new String[usersToNotify.size()]),
-                                        emailNotificationContent[0], emailNotificationContent[1],
-                                        new String[] { appConfigService
-                                                        .getAppConfigForGranterOrg(finalDisbursement.getGrant()
-                                                                        .getGrantorOrganization().getId(),
-                                                                        AppConfiguration.PLATFORM_EMAIL_FOOTER)
-                                                        .getConfigValue().replace(RELEASE_VERSION, releaseService
-                                                                        .getCurrentRelease().getVersion()).replace(TENANT,finalDisbursement.getGrant()
-                                                .getGrantorOrganization().getName()) });
-                        usersToNotify.stream().forEach(u -> notificationsService.saveNotification(notificationContent,
-                                        u.getId(), finalDisbursement.getId(), DISBURSEMENT));
-                        notificationsService.saveNotification(notificationContent, activeStatusOwner != null ? activeStatusOwner.getId() : 0l,
-                                        finalDisbursement.getId(), DISBURSEMENT);
-
-                }
-
-                if (toStatus.getInternalStatus().equalsIgnoreCase("ACTIVE")) {
-                        disbursementService.createEmtptyActualDisbursement(disbursement);
-                }
-
-                disbursement = disbursementService.disbursementToReturn(disbursement, userId);
-                saveSnapShot(disbursement, fromStateId, toStateId, currentOwner, previousOwner);
-
-                return disbursement;
+                return disbursementService.disbursementToReturn(disbursement, userId);
 
         }
 
-        private void saveSnapShot(Disbursement disbursement, Long fromStateId, Long toStateId, User currentUser,
-                                  User previousUser) {
+        @GetMapping("/{disbursementId}/payment-requests")
+        @Operation(summary = "Payment integration status and payment requests of a disbursement")
+        public DisbursementPaymentView getPaymentRequests(@PathVariable("userId") Long userId,
+                        @PathVariable("disbursementId") Long disbursementId,
+                        @RequestHeader("X-TENANT-CODE") String tenantCode) {
+                return paymentIntegrationService.getPaymentView(disbursementService.getDisbursementById(disbursementId),
+                                userId);
+        }
 
-                DisbursementSnapshot snapshot = new DisbursementSnapshot();
-                snapshot.setStatusId(fromStateId);
-                snapshot.setDisbursementId(disbursement.getId());
-                snapshot.setReason(disbursement.getReason());
-                snapshot.setRequestedAmount(disbursement.getRequestedAmount());
-                snapshot.setFromNote(disbursement.getNote());
-                snapshot.setFromStateId(fromStateId);
-                snapshot.setToStateId(toStateId);
-                snapshot.setAssignedToId(currentUser==null?null:currentUser.getId());
-                snapshot.setMovedBy(previousUser==null?null:previousUser.getId());
-                snapshot.setMovedOn(disbursement.getMovedOn());
-
-                disbursementSnapshotService.saveSnapShot(snapshot);
-
+        @PostMapping("/{disbursementId}/payment-requests/send")
+        @Operation(summary = "Send (or retry) the payment request of an approved disbursement")
+        public DisbursementPaymentView sendPaymentRequest(@PathVariable("userId") Long userId,
+                        @PathVariable("disbursementId") Long disbursementId,
+                        @RequestHeader("X-TENANT-CODE") String tenantCode) {
+                paymentIntegrationService.resend(disbursementService.getDisbursementById(disbursementId), userId);
+                return paymentIntegrationService.getPaymentView(disbursementService.getDisbursementById(disbursementId),
+                                userId);
         }
 
         @GetMapping("/{disbursementId}/history/")

@@ -2,6 +2,7 @@ package org.codealpha.gmsservice.controllers;
 
 import org.codealpha.gmsservice.exceptions.InvalidFileTypeException;
 import org.codealpha.gmsservice.exceptions.ResourceNotFoundException;
+import org.codealpha.gmsservice.exceptions.WorkflowActionNotAllowedException;
 import org.codealpha.gmsservice.models.APIError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +45,12 @@ public class GMSServiceControllerAdvice {
   public ResponseEntity<APIError> internalServerHandler(MaxUploadSizeExceededException e, HttpServletRequest request) {
     return new ResponseEntity<>(new APIError(EXPECTATION_FAILED.value(), "Maximum file upload limit exceeded."),
         EXPECTATION_FAILED);
+  }
+
+  @ExceptionHandler(value = WorkflowActionNotAllowedException.class)
+  @ResponseStatus(code = CONFLICT)
+  public ResponseEntity<APIError> internalServerHandler(WorkflowActionNotAllowedException e, HttpServletRequest request) {
+    return new ResponseEntity<>(new APIError(CONFLICT.value(), e.getMessage()), CONFLICT);
   }
 
   @ExceptionHandler(value = Exception.class)

@@ -20,3 +20,6 @@ spring.supported-file-types=pdf,xls,xlsx,doc,docx,ppt,pptx
 
 security.grant-code.secret=CHANGE_ME
 security.report-code.secret=CHANGE_ME
+
+# Public base URL of this service as reachable by the payment system (payment webhook callbackUrl)
+gms.integration.webhook-base-url=http://localhost:8080
