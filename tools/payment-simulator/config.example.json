@@ -1,0 +1,8 @@
+{
+  "tenants": {
+    "DEMO2": {
+      "username": "finance-user@example.org",
+      "password": "CHANGE_ME"
+    }
+  }
+}
