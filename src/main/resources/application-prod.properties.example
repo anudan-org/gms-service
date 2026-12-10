@@ -10,6 +10,9 @@ logging.level.org.codealpha.gmsservice=INFO
 
 spring.use-captcha=true
 spring.send-mail=true
+# Comma-separated org codes (X-TENANT-CODE) allowed to receive mail when send-mail=true, e.g. DEMO2,GURU.
+# ALL (or *) on its own sends for every tenant. Empty = no mail for any tenant (only logged to mail_logs).
+spring.send-mail-tenants=ALL
 
 spring.upload-file-location=CHANGE_ME
 spring.preview-file-location=CHANGE_ME
@@ -17,3 +20,9 @@ spring.preview-file-location=CHANGE_ME
 # Keep API docs disabled in production by default.
 springdoc.api-docs.enabled=false
 springdoc.swagger-ui.enabled=false
+
+# Outgoing SMTP. Fill in locally / on the server; never commit real values.
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=
+spring.mail.password=

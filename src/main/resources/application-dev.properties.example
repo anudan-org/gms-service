@@ -8,9 +8,18 @@ logging.level.com.example.gmsservice=DEBUG
 
 spring.use-captcha=true
 spring.send-mail=false
+# Comma-separated org codes (X-TENANT-CODE) allowed to receive mail when send-mail=true, e.g. DEMO2,GURU.
+# ALL (or *) on its own sends for every tenant. Empty = no mail for any tenant (only logged to mail_logs).
+spring.send-mail-tenants=
 
 spring.upload-file-location=CHANGE_ME
 spring.preview-file-location=CHANGE_ME
 
 springdoc.api-docs.enabled=true
 springdoc.swagger-ui.enabled=true
+
+# Outgoing SMTP. Fill in locally / on the server; never commit real values.
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=
+spring.mail.password=

@@ -1,6 +1,9 @@
 package org.codealpha.gmsservice;
 
+import org.codealpha.gmsservice.config.MailTenantContext;
+
 import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.web.servlet.error.ErrorMvcAutoConfiguration;
@@ -35,13 +38,16 @@ public class GmsserviceApplication {
 		SpringApplication.run(GmsserviceApplication.class, args);
 	}
 	@Bean
-    public JavaMailSender getJavaMailSender() {
+    public JavaMailSender getJavaMailSender(@Value("${spring.mail.host:smtp.gmail.com}") String host,
+                                            @Value("${spring.mail.port:587}") int port,
+                                            @Value("${spring.mail.username:}") String username,
+                                            @Value("${spring.mail.password:}") String password) {
         JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
-        mailSender.setHost("smtp.gmail.com");
-        mailSender.setPort(587);
+        mailSender.setHost(host);
+        mailSender.setPort(port);
 
-        mailSender.setUsername("donotreply@anudan.org");
-        mailSender.setPassword("gyhg endz pvip ngsc");
+        mailSender.setUsername(username);
+        mailSender.setPassword(password);
 
         Properties props = mailSender.getJavaMailProperties();
         props.put("mail.transport.protocol", "smtp");
@@ -58,7 +64,10 @@ public class GmsserviceApplication {
 
         @Bean(name = "threadPoolTaskExecutor")
         public Executor threadPoolTaskExecutor() {
-            return new ThreadPoolTaskExecutor();
+            ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+            // Hands the request's tenant to async mail sending (spring.send-mail-tenants).
+            executor.setTaskDecorator(MailTenantContext.taskDecorator());
+            return executor;
         }
     }
 
