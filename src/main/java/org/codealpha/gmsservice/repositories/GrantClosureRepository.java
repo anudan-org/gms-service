@@ -197,13 +197,15 @@ public interface GrantClosureRepository extends CrudRepository<GrantClosure, Lon
     @Query(value = "select * from grant_closure where grant_id=?1",nativeQuery = true)
     List<GrantClosure> findByGrant(Long grantId);
 
+    // The OR alternatives must be grouped: without the outer brackets the last one ("any draft
+    // closure with history") ignored both the user and the tenant, so every user saw the same total.
     @Query(value = "  select sum(a.actual_spent)  from grant_closure a, workflow_statuses s where s.id = a.status_id "
     + " and exists (select 1 from closure_assignments b  "
     + " inner join workflow_statuses c on c.id=a.status_id "
-    + " where  b.closure_id =a.id and b.assignment=?1 and "
-    + " (b.assignment=?1 and c.internal_status='DRAFT' and b.state_id=a.status_id) or "
-    + " (b.assignment=?1 and c.internal_status!='DRAFT') or "
-    + " (c.internal_status='DRAFT' and (select count(*) from grant_closure_history where id=a.id)>0)) "
+    + " where  b.closure_id =a.id and b.assignment=?1 and ( "
+    + " (c.internal_status='DRAFT' and b.state_id=a.status_id) or "
+    + " (c.internal_status!='DRAFT') or "
+    + " (c.internal_status='DRAFT' and (select count(*) from grant_closure_history where id=a.id)>0))) "
     + " and a.deleted=false and s.internal_status not in ( 'CLOSED')",nativeQuery = true)
     Long getUpcomingClosuresActualSpentAmount(Long userId);
    

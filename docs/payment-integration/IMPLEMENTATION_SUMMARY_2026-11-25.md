@@ -4,7 +4,7 @@ What was built on 2026-11-25. The design, API contracts and rationale are in
 [DISBURSEMENT_PAYMENT_INTEGRATION.md](DISBURSEMENT_PAYMENT_INTEGRATION.md); §11 there lists where the
 implementation differs from the original design.
 
-**Status:** demoed end to end on 2026-11-26; committed (not pushed).
+**Status:** demoed end to end on 2026-11-26; committed and pushed; deployed to staging in December 2026.
 
 | Repository | Branch | Commit | Changes |
 |---|---|---|---|
@@ -168,9 +168,15 @@ Known, not caused by this work:
 
 ## 9. Next steps
 
-1. Push `gmsservice` (`migration`) and `anudan-app-app21` (`angular21-migration`).
-2. Run the SQL script on every other environment; set `gms.integration.webhook-base-url` there to a URL
-   the payment system can reach (HTTPS in staging).
+1. ~~Push both branches~~ Done (with the mail changes in `docs/mail/MAIL_SENDING_2026-12-10.md`).
+2. Run the SQL script on every other environment, and set `gms.integration.webhook-base-url` there to a
+   URL the payment system can reach. On staging (2026-12-23) the simulator and gmsservice run standalone
+   on the same server (no Docker), so both URLs use `http://localhost`:
+   - Settings → Payment integration, API URL: `http://localhost:8090/payments` (the simulator's `--port`).
+   - `gms.integration.webhook-base-url=http://localhost:<gmsservice port>[/<context path>]`; read at
+     startup, so restart after changing it. A plain `POST` to the webhook URL should return 401, not 404.
+   - The simulator's `config.json` needs the tenant's webhook user and password (else the callback gets 401).
+   - Keep port 8090 closed to the outside. A real payment system on another host needs a public HTTPS URL.
 3. Optional: payment-status badge on the disbursements list.
 4. Hardening for real use (design §9): per-tenant API key, then HMAC-signed webhooks; outbound API
    authentication; payload encryption only if sensitive data (e.g. bank details) is sent.
